@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/manue/.claude/projects/c--Users-manue-Documents-CODE-VSC-Python-SentinelAI/**)",
+      "Read(//c/Users/manue/.claude/projects/c--Users-manue-Documents-CODE-VSC-Python-SentinelAI/memory/**)"
+    ]
+  }
+}

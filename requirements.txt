@@ -1,0 +1,5 @@
+groq
+httpx
+loguru
+pydantic
+pydantic-settings
