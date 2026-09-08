@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, HttpUrl, field_validator
@@ -35,14 +36,28 @@ class APIConfig(BaseModel):
         return value.upper() if isinstance(value, str) else value
 
 
-class MonitorResult(BaseModel):
-    """El resultado de un chequeo individual."""
+class CheckEvent(BaseModel):
+    """Evento normalizado de un chequeo a un target.
+
+    Es el único formato con el que el resto del sistema ve el resultado de
+    traer datos de un target: lo produce el Ingestion Agent (`ingestion_agent.py`)
+    y, en la Fase 3, va a ser la entrada del storage. Por eso ya incluye
+    `checked_at` y un recorte del body crudo, aunque acá todavía nada se
+    persiste.
+
+    Los campos `api_name`, `is_up`, `status_code`, `latency_ms`,
+    `failed_checks` y `error_message` son los mismos que traía el viejo
+    `MonitorResult`; `api_url`, `checked_at` y `response_snippet` son nuevos.
+    """
     api_name: str
+    api_url: str                             # URL efectivamente consultada
+    checked_at: datetime                     # UTC (tz-aware); cuándo se inició el chequeo
     is_up: bool
     status_code: Optional[int] = None
     latency_ms: float
-    error_message: Optional[str] = None
     failed_checks: list[str] = Field(default_factory=list)  # p.ej. ["latency", "required_keys"]
+    error_message: Optional[str] = None
+    response_snippet: Optional[str] = None   # primeros chars del body crudo; None si no hubo respuesta
 
 
 class TargetsFile(BaseModel):

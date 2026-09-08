@@ -3,7 +3,7 @@ from typing import Optional
 from groq import AsyncGroq
 
 from config import get_settings
-from models import MonitorResult
+from models import CheckEvent
 
 
 def _build_groq_client() -> AsyncGroq:
@@ -23,7 +23,7 @@ def _build_groq_client() -> AsyncGroq:
     return AsyncGroq(api_key=settings.groq_api_key)
 
 
-async def analyze_failure(result: MonitorResult, client: Optional[AsyncGroq] = None) -> str:
+async def analyze_failure(result: CheckEvent, client: Optional[AsyncGroq] = None) -> str:
     """Pide a Groq (LLaMA) un diagnóstico técnico breve del fallo.
 
     `client` se puede inyectar (útil para tests o para reusar un cliente);

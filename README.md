@@ -4,7 +4,7 @@ API monitoring agent that detects failures in real time and automatically diagno
 
 Built as a personal project to explore the intersection between QA automation and artificial intelligence.
 
-![Tests](https://img.shields.io/badge/tests-23%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-27%20passed-brightgreen)
 
 ---
 
@@ -30,17 +30,17 @@ ERROR    | Diagnosis: The error indicates an SSL certificate mismatch...
 
 ```
 SentinAI/
-├── main.py               # Agent entry point
-├── monitor.py            # Async monitoring logic + check evaluation
+├── main.py               # Agent entry point (orchestration only)
+├── ingestion_agent.py    # Ingestion Agent: fetches a target + normalizes it into a CheckEvent
 ├── ai_analyst.py         # AI diagnosis via Groq / LLaMA
 ├── models.py             # Pydantic schemas
 ├── config.py             # Settings loaded from .env
 ├── targets.py            # Loads and validates targets.yaml
 ├── targets.yaml          # WHICH APIs to monitor (edit this, not the code)
 ├── tests/
-│   ├── test_monitor.py       # monitoring + check evaluation
-│   ├── test_targets.py       # config loading / validation
-│   └── test_main_config.py   # main.py reads targets from the file
+│   ├── test_ingestion_agent.py  # Ingestion Agent in isolation (mocked targets, no real network)
+│   ├── test_targets.py          # config loading / validation
+│   └── test_main_config.py      # main.py reads targets from the file + consumes the Ingestion Agent
 ├── requirements.txt      # runtime deps (pinned)
 └── requirements-dev.txt  # test deps (pytest, pytest-asyncio, respx)
 ```

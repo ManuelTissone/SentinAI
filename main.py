@@ -3,24 +3,24 @@ import asyncio
 from loguru import logger
 
 from ai_analyst import analyze_failure
-from monitor import check_api
+from ingestion_agent import ingest_all
 from targets import load_targets
 
 
 async def run_sentinel():
     targets = load_targets()
 
-    results = await asyncio.gather(*(check_api(t) for t in targets))
+    events = await ingest_all(targets)
 
-    for res in results:
-        if not res.is_up:
+    for event in events:
+        if not event.is_up:
             logger.warning(
-                f"Fallo en {res.api_name} (chequeos: {res.failed_checks}). Consultando IA..."
+                f"Fallo en {event.api_name} (chequeos: {event.failed_checks}). Consultando IA..."
             )
-            diag = await analyze_failure(res)
+            diag = await analyze_failure(event)
             logger.error(f"Diagnóstico: {diag}")
         else:
-            logger.success(f"{res.api_name} OK ({res.latency_ms}ms)")
+            logger.success(f"{event.api_name} OK ({event.latency_ms}ms)")
 
 
 if __name__ == "__main__":

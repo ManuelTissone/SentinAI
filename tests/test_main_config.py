@@ -1,9 +1,10 @@
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
 import main
-from models import APIConfig, MonitorResult
+from models import APIConfig, CheckEvent
 from targets import load_targets
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -23,10 +24,12 @@ def test_targets_yaml_del_repo_tiene_los_2_targets_migrados():
     assert fake_error.expected_status == 200
 
 
-# --- run_sentinel() lee los targets del archivo, no de una lista literal ---
+# --- run_sentinel() consume el Ingestion Agent a través de su contrato -----
 
 @pytest.mark.asyncio
-async def test_run_sentinel_lee_targets_desde_load_targets(monkeypatch):
+async def test_run_sentinel_consume_el_ingestion_agent(monkeypatch):
+    """main.py delega en ingest_all() y solo lee CheckEvent; no conoce httpx
+    ni el fan-out con asyncio."""
     llamados = {}
 
     fake_targets = [
@@ -38,18 +41,27 @@ async def test_run_sentinel_lee_targets_desde_load_targets(monkeypatch):
         llamados["load"] = True
         return fake_targets
 
-    async def fake_check_api(target):
-        llamados.setdefault("checked", []).append(target.name)
-        return MonitorResult(api_name=target.name, is_up=True, latency_ms=1.0)
+    async def fake_ingest_all(targets):
+        llamados["ingested"] = [t.name for t in targets]
+        return [
+            CheckEvent(
+                api_name=t.name,
+                api_url=str(t.url),
+                checked_at=datetime.now(timezone.utc),
+                is_up=True,
+                latency_ms=1.0,
+            )
+            for t in targets
+        ]
 
     async def fail_if_called(*_args, **_kwargs):
         raise AssertionError("analyze_failure no debería llamarse si todo está OK")
 
     monkeypatch.setattr(main, "load_targets", fake_load_targets)
-    monkeypatch.setattr(main, "check_api", fake_check_api)
+    monkeypatch.setattr(main, "ingest_all", fake_ingest_all)
     monkeypatch.setattr(main, "analyze_failure", fail_if_called)
 
     await main.run_sentinel()
 
     assert llamados.get("load") is True
-    assert llamados["checked"] == ["Uno", "Dos"]
+    assert llamados["ingested"] == ["Uno", "Dos"]
