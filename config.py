@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     # Ruta del archivo YAML con la lista de targets a monitorear.
     # Se puede sobreescribir con la variable de entorno TARGETS_FILE.
     targets_file: str = "targets.yaml"
+    # Ruta del archivo SQLite donde el storage persiste los incidentes (Fase 3).
+    # Se puede sobreescribir con la variable de entorno INCIDENT_DB_PATH.
+    incident_db_path: str = "incidents.db"
     # Opcional a propósito: las partes que no usan el LLM (monitor, carga de
     # config, tests) tienen que poder correr sin esta clave. analyze_failure()
     # valida que esté presente recién cuando de verdad se la necesita.

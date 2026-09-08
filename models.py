@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, HttpUrl, field_validator
@@ -58,6 +58,31 @@ class CheckEvent(BaseModel):
     failed_checks: list[str] = Field(default_factory=list)  # p.ej. ["latency", "required_keys"]
     error_message: Optional[str] = None
     response_snippet: Optional[str] = None   # primeros chars del body crudo; None si no hubo respuesta
+
+
+class Incident(BaseModel):
+    """Un fallo de monitoreo persistido, asociado a un proyecto/negocio.
+
+    Se construye a partir del `CheckEvent` que lo originó (Fase 2) y es lo que
+    guarda y recupera el storage (`incident_storage.py`). Todos los datos del
+    fallo en sí (endpoint, timestamp del chequeo, status code, mensaje de
+    error, chequeos fallados) ya viven dentro de `check_event`: no se
+    duplican acá con otro nombre.
+
+    Es multi-tenant por diseño (Restricción #2 del ROADMAP): todo incidente se
+    asocia a un `project_id` (un negocio/proyecto lógico), nunca a un usuario
+    único implícito.
+
+    El campo `diagnosis` queda vacío en la Fase 3. Lo completa el Diagnosis
+    Agent en la Fase 4 (ese es el contrato entre fases).
+    """
+    id: Optional[int] = None                 # PK autoincremental de SQLite; None hasta persistir
+    project_id: str = Field(min_length=1)    # proyecto/negocio lógico dueño del incidente
+    check_event: CheckEvent                  # el evento normalizado que originó el incidente
+    diagnosis: Optional[str] = None          # diagnóstico del LLM; se llena en la Fase 4
+    created_at: datetime = Field(            # cuándo se persistió (distinto de check_event.checked_at)
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
 
 
 class TargetsFile(BaseModel):
