@@ -82,8 +82,8 @@ python main.py
 ## Tests
 
 ```bash
-pip install pytest pytest-asyncio
-pytest tests/test_monitor.py -v
+pip install -r requirements-dev.txt
+pytest -v
 ```
 
 ---

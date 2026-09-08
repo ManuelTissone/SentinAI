@@ -1,11 +1,28 @@
+from functools import lru_cache
+from typing import Optional
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
 
 class Settings(BaseSettings):
     api_timeout: float = 5.0
     monitor_interval: int = 60
     log_level: str = "INFO"
-    groq_api_key: str
+    # Opcional a propósito: las partes que no usan el LLM (monitor, carga de
+    # config, tests) tienen que poder correr sin esta clave. analyze_failure()
+    # valida que esté presente recién cuando de verdad se la necesita.
+    groq_api_key: Optional[str] = None
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore") # Agregamos ignore para evitar este error a futuro
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")  # ignore evita reventar por claves de más en .env
 
-settings = Settings()
+
+@lru_cache
+def get_settings() -> Settings:
+    """Devuelve las settings, cargándolas una sola vez (memoizado con lru_cache).
+
+    Antes esto era `settings = Settings()` a nivel de módulo: importar
+    cualquier módulo del proyecto fallaba si no existía un `.env` con
+    GROQ_API_KEY. Ahora la carga ocurre en la primera llamada a
+    get_settings(), no al importar.
+    """
+    return Settings()

@@ -1,26 +1,21 @@
+import httpx
 import pytest
-from unittest.mock import AsyncMock, MagicMock
+
 from models import APIConfig, MonitorResult
 from monitor import check_api
 
+# La URL que Pydantic guarda a partir de "https://example.com" queda
+# normalizada con la barra final. respx compara contra esa forma.
+TARGET_URL = "https://example.com/"
+
 
 @pytest.mark.asyncio
-async def test_api_up():
+async def test_api_up(respx_mock):
     """Una API que responde 200 debe marcarse como activa."""
     api = APIConfig(name="Test OK", url="https://example.com")
+    respx_mock.get(TARGET_URL).mock(return_value=httpx.Response(200))
 
-    mock_response = MagicMock()
-    mock_response.status_code = 200
-
-    mock_client = AsyncMock()
-    mock_client.__aenter__.return_value.request = AsyncMock(return_value=mock_response)
-
-    import httpx
-    original = httpx.AsyncClient
-
-    httpx.AsyncClient = lambda **kwargs: mock_client
     result = await check_api(api)
-    httpx.AsyncClient = original
 
     assert result.is_up is True
     assert result.status_code == 200
@@ -28,43 +23,24 @@ async def test_api_up():
 
 
 @pytest.mark.asyncio
-async def test_api_down():
+async def test_api_down(respx_mock):
     """Una API que responde 500 debe marcarse como caída."""
     api = APIConfig(name="Test Fail", url="https://example.com")
+    respx_mock.get(TARGET_URL).mock(return_value=httpx.Response(500))
 
-    mock_response = MagicMock()
-    mock_response.status_code = 500
-
-    mock_client = AsyncMock()
-    mock_client.__aenter__.return_value.request = AsyncMock(return_value=mock_response)
-
-    import httpx
-    original = httpx.AsyncClient
-
-    httpx.AsyncClient = lambda **kwargs: mock_client
     result = await check_api(api)
-    httpx.AsyncClient = original
 
     assert result.is_up is False
     assert result.status_code == 500
 
 
 @pytest.mark.asyncio
-async def test_api_connection_error():
+async def test_api_connection_error(respx_mock):
     """Una API que no responde debe devolver error y marcarse como caída."""
     api = APIConfig(name="Test Timeout", url="https://example.com")
+    respx_mock.get(TARGET_URL).mock(side_effect=httpx.ConnectError("Connection refused"))
 
-    mock_client = AsyncMock()
-    mock_client.__aenter__.return_value.request = AsyncMock(
-        side_effect=Exception("Connection refused")
-    )
-
-    import httpx
-    original = httpx.AsyncClient
-
-    httpx.AsyncClient = lambda **kwargs: mock_client
     result = await check_api(api)
-    httpx.AsyncClient = original
 
     assert result.is_up is False
     assert result.error_message == "Connection refused"
