@@ -4,13 +4,14 @@ API monitoring agent that detects failures in real time and automatically diagno
 
 Built as a personal project to explore the intersection between QA automation and artificial intelligence.
 
-![Tests](https://img.shields.io/badge/tests-4%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-23%20passed-brightgreen)
 
 ---
 
 ## What it does
 
-- Checks multiple APIs asynchronously
+- Checks multiple APIs asynchronously, defined in a config file (`targets.yaml`) — no code changes to add one
+- Judges each target by status code, response-time threshold and/or JSON response shape
 - Measures the response time of each one
 - If a failure is detected, queries an AI model (LLaMA via Groq) for a technical diagnosis
 - Logs everything with structured output
@@ -29,14 +30,19 @@ ERROR    | Diagnosis: The error indicates an SSL certificate mismatch...
 
 ```
 SentinAI/
-├── main.py              # Agent entry point
-├── monitor.py           # Async monitoring logic
-├── ai_analyst.py        # AI diagnosis via Groq / LLaMA
-├── models.py            # Pydantic schemas
-├── config.py            # Settings loaded from .env
+├── main.py               # Agent entry point
+├── monitor.py            # Async monitoring logic + check evaluation
+├── ai_analyst.py         # AI diagnosis via Groq / LLaMA
+├── models.py             # Pydantic schemas
+├── config.py             # Settings loaded from .env
+├── targets.py            # Loads and validates targets.yaml
+├── targets.yaml          # WHICH APIs to monitor (edit this, not the code)
 ├── tests/
-│   └── test_monitor.py  # 4 tests
-└── requirements.txt
+│   ├── test_monitor.py       # monitoring + check evaluation
+│   ├── test_targets.py       # config loading / validation
+│   └── test_main_config.py   # main.py reads targets from the file
+├── requirements.txt      # runtime deps (pinned)
+└── requirements-dev.txt  # test deps (pytest, pytest-asyncio, respx)
 ```
 
 ---
@@ -67,7 +73,11 @@ GROQ_API_KEY=your_key_here
 API_TIMEOUT=5.0
 MONITOR_INTERVAL=60
 LOG_LEVEL=INFO
+TARGETS_FILE=targets.yaml
 ```
+
+`GROQ_API_KEY` is only required for the AI diagnosis step. The monitoring
+layer (and the whole test suite) runs without it.
 
 Get your free API key at [console.groq.com](https://console.groq.com).
 
@@ -79,11 +89,82 @@ Get your free API key at [console.groq.com](https://console.groq.com).
 python main.py
 ```
 
+---
+
+## Configuring targets (no code)
+
+The APIs that SentinAI checks are **not** hardcoded. They live in
+`targets.yaml` at the project root. To add, remove or change a target you
+edit that file — you never touch Python.
+
+### Add a new target
+
+Open `targets.yaml` and add one entry under `targets:`:
+
+```yaml
+targets:
+  - name: My API                       # required. Unique label, shows up in logs
+    url: https://api.example.com/health # required. Validated as an http/https URL
+    method: GET                         # optional. GET (default) / POST / PUT / PATCH / DELETE / HEAD / OPTIONS
+    headers:                            # optional. Default: none
+      Authorization: Bearer xxxxx
+      Accept: application/json
+    body:                              # optional. Only sent when present. Written as YAML, sent as JSON
+      query: ping
+    expected_status: 200                # optional. Default: 200
+    max_latency_ms: 800                 # optional. Default: 1000. Max acceptable response time
+    checks:                            # optional. Default: status + latency, no shape check
+      status: true                     # compare status_code against expected_status
+      latency: true                    # compare response time against max_latency_ms
+      required_keys: [status, uptime]  # top-level keys that must exist in the JSON response
+```
+
+Every field except `name` and `url` has a default, so the shortest valid
+target is just:
+
+```yaml
+targets:
+  - name: Minimal
+    url: https://example.com
+```
+
+### How a target is judged "up" or "down"
+
+`is_up` is `true` only when **every enabled check passes**:
+
+| Check           | Fails when                                                        |
+|-----------------|------------------------------------------------------------------|
+| `status`        | `response.status_code != expected_status`                        |
+| `latency`       | response time (ms) `> max_latency_ms`                            |
+| `required_keys` | the body is not valid JSON, or a listed key is missing           |
+
+When a target is down, the result carries a `failed_checks` list (e.g.
+`["latency"]` or `["status", "required_keys"]`) so the log — and, later,
+the AI diagnosis — can say *why*.
+
+### Use a different config file
+
+Point `TARGETS_FILE` at another path (absolute or relative to where you
+run the command):
+
+```bash
+TARGETS_FILE=config/staging-targets.yaml python main.py
+```
+
+### Invalid config
+
+If `targets.yaml` is missing, empty, not valid YAML, or breaks the schema
+(bad URL, unknown method, `expected_status` out of the 100–599 range,
+duplicate `name`, …), SentinAI stops on startup with a message naming the
+offending file and field. Nothing is monitored until the file is fixed.
+
+---
+
 ## Tests
 
 ```bash
-pip install pytest pytest-asyncio
-pytest tests/test_monitor.py -v
+pip install -r requirements-dev.txt
+pytest -v
 ```
 
 ---

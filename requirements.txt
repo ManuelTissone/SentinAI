@@ -1,5 +1,9 @@
-groq
-httpx
-loguru
-pydantic
-pydantic-settings
+# Dependencias de runtime. Versiones fijadas para que la instalación sea
+# reproducible (antes estaban sin fijar). Para las de desarrollo/tests ver
+# requirements-dev.txt.
+groq==1.7.0
+httpx==0.28.1
+loguru==0.7.3
+pydantic==2.13.5
+pydantic-settings==2.15.0
+PyYAML==6.0.3
