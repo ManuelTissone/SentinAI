@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     api_timeout: float = 5.0
     monitor_interval: int = 60
     log_level: str = "INFO"
+    # Ruta del archivo YAML con la lista de targets a monitorear.
+    # Se puede sobreescribir con la variable de entorno TARGETS_FILE.
+    targets_file: str = "targets.yaml"
     # Opcional a propósito: las partes que no usan el LLM (monitor, carga de
     # config, tests) tienen que poder correr sin esta clave. analyze_failure()
     # valida que esté presente recién cuando de verdad se la necesita.

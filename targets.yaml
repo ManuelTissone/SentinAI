@@ -1,0 +1,36 @@
+# targets.yaml — APIs que SentinAI monitorea.
+#
+# Para agregar una API nueva: copiá un bloque de la lista `targets` y editá
+# los valores. No hace falta tocar código Python.
+#
+# Campos por target:
+#   name             (obligatorio) etiqueta única; aparece en logs y resultados
+#   url              (obligatorio) se valida como URL http/https
+#   method           GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS      (default: GET)
+#   headers          diccionario de headers                      (default: {})
+#   body             cuerpo JSON a enviar; solo se manda si no es null (default: null)
+#   expected_status  status code que se considera OK             (default: 200)
+#   max_latency_ms   latencia máxima aceptable, en milisegundos  (default: 1000)
+#   checks:
+#     status         comparar status_code contra expected_status (default: true)
+#     latency        comparar latencia contra max_latency_ms      (default: true)
+#     required_keys  claves top-level que deben existir en el JSON de respuesta
+#                    (default: [] -> no se valida el shape)
+
+targets:
+  - name: CoinGecko
+    url: https://api.coingecko.com/api/v3/ping
+    method: GET
+    expected_status: 200
+    max_latency_ms: 1500
+    checks:
+      status: true
+      latency: true
+      required_keys: [gecko_says]
+
+  - name: Fake Error
+    url: https://httpstat.us/500
+    method: GET
+    expected_status: 200
+    max_latency_ms: 1000
+    # checks omitido -> usa los defaults (status + latency, sin shape)
