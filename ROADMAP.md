@@ -163,7 +163,7 @@ reciba contexto histórico, sin romper lo que ya funciona.
 
 ## Estado actual
 
-- [ ] Fase 0 — Auditoría del repositorio
+- [x] Fase 0 — Auditoría del repositorio
 - [x] Fase 1 — Capa de configuración de targets
 - [ ] Fase 2 — Ingestion Agent (ETL)
 - [ ] Fase 3 — Modelo de Incident + storage
