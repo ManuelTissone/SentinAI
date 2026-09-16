@@ -4,7 +4,7 @@ API monitoring agent that detects failures in real time and automatically diagno
 
 Built as a personal project to explore the intersection between QA automation and artificial intelligence.
 
-![Tests](https://img.shields.io/badge/tests-27%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-41%20passed-brightgreen)
 
 ---
 
@@ -14,6 +14,7 @@ Built as a personal project to explore the intersection between QA automation an
 - Judges each target by status code, response-time threshold and/or JSON response shape
 - Measures the response time of each one
 - If a failure is detected, queries an AI model (LLaMA via Groq) for a technical diagnosis
+- Persists every failure as an `Incident` in SQLite, tagged with a project ID (multi-tenant from the data model up)
 - Logs everything with structured output
 
 ```
@@ -33,14 +34,16 @@ SentinAI/
 ├── main.py               # Agent entry point (orchestration only)
 ├── ingestion_agent.py    # Ingestion Agent: fetches a target + normalizes it into a CheckEvent
 ├── ai_analyst.py         # AI diagnosis via Groq / LLaMA
-├── models.py             # Pydantic schemas
+├── incident_storage.py   # Persists Incidents to SQLite (init_db / save_incident / get_incident / list_incidents)
+├── models.py             # Pydantic schemas (APIConfig, CheckEvent, Incident, TargetsFile)
 ├── config.py             # Settings loaded from .env
 ├── targets.py            # Loads and validates targets.yaml
 ├── targets.yaml          # WHICH APIs to monitor (edit this, not the code)
 ├── tests/
 │   ├── test_ingestion_agent.py  # Ingestion Agent in isolation (mocked targets, no real network)
+│   ├── test_incident_storage.py # Incident storage against a disposable SQLite db
 │   ├── test_targets.py          # config loading / validation
-│   └── test_main_config.py      # main.py reads targets from the file + consumes the Ingestion Agent
+│   └── test_main_config.py      # main.py reads targets, consumes the Ingestion Agent, persists failures
 ├── requirements.txt      # runtime deps (pinned)
 └── requirements-dev.txt  # test deps (pytest, pytest-asyncio, respx)
 ```
@@ -74,10 +77,16 @@ API_TIMEOUT=5.0
 MONITOR_INTERVAL=60
 LOG_LEVEL=INFO
 TARGETS_FILE=targets.yaml
+INCIDENT_DB_PATH=incidents.db
+PROJECT_ID=default
 ```
 
 `GROQ_API_KEY` is only required for the AI diagnosis step. The monitoring
 layer (and the whole test suite) runs without it.
+
+`PROJECT_ID` is the business/project this instance monitors on behalf of —
+every `Incident` gets tagged with it, which is what keeps storage
+multi-tenant-ready without needing multiple running instances yet.
 
 Get your free API key at [console.groq.com](https://console.groq.com).
 

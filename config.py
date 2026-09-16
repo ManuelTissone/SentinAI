@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     # Ruta del archivo SQLite donde el storage persiste los incidentes (Fase 3).
     # Se puede sobreescribir con la variable de entorno INCIDENT_DB_PATH.
     incident_db_path: str = "incidents.db"
+    # Proyecto/negocio lógico dueño de los targets de esta instancia (Fase 3).
+    # Todo Incident se guarda asociado a este valor. Se puede sobreescribir
+    # con la variable de entorno PROJECT_ID.
+    project_id: str = "default"
     # Opcional a propósito: las partes que no usan el LLM (monitor, carga de
     # config, tests) tienen que poder correr sin esta clave. analyze_failure()
     # valida que esté presente recién cuando de verdad se la necesita.

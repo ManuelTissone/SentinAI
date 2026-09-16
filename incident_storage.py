@@ -1,8 +1,7 @@
 """Incident storage — persistencia de incidentes en SQLite.
 
-Módulo aislado. Guarda, busca y lista `Incident` (definido en `models.py`).
-En esta fase nada del resto del sistema lo importa: el cableado al pipeline
-(`main.py`) es una tarea posterior.
+Guarda, busca y lista `Incident` (definido en `models.py`). `main.py` lo usa
+para persistir cada fallo de monitoreo como `Incident`.
 
 Decisiones de diseño:
 
