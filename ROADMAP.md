@@ -102,15 +102,32 @@ antes de implementar.
 **Objetivo:** adaptar el diagnóstico LLM ya existente en SentinAI para que
 reciba contexto histórico, sin romper lo que ya funciona.
 
-- Refactor del componente de diagnóstico actual (LLaMA vía Groq) a la
-  nueva estructura de agentes.
+- Refactor de `analyze_failure()` (`ai_analyst.py`) para aceptar un
+  parámetro opcional de contexto histórico.
+- Sin contexto (`None` o lista vacía), el diagnóstico es idéntico al que ya
+  funcionaba antes de esta fase.
+- Con contexto, los casos similares ya diagnosticados se incorporan al
+  prompt que se le manda al LLM.
 - Preparar el punto de entrada para recibir contexto del Retrieval Agent
   (Fase 5), aunque todavía no exista.
 
-**Contrato:**
-- Input: `Incident` sin diagnosticar + (opcional) contexto de incidentes
-  similares.
-- Output: `Incident` con diagnóstico completo.
+**Contrato real (más chico que el ideal original, a propósito — no se tocó
+`main.py` en esta fase):**
+```python
+async def analyze_failure(
+    check_event: CheckEvent,
+    context: list[Incident] | None = None,
+) -> str
+```
+- Input: `check_event` es el `CheckEvent` sin diagnosticar (lo produce el
+  Ingestion Agent, Fase 2). `context` es opcional: lista de `Incident`
+  históricos similares, ya diagnosticados.
+- Output: el texto del diagnóstico (`str`), no un `Incident` completo.
+  `main.py` sigue siendo el responsable de armar el `Incident` final con ese
+  string, sin cambios respecto a como ya funciona.
+- Cuando llegue la Fase 5, el Retrieval Agent le pasa su lista de
+  `Incident` similares como el parámetro `context` — sin necesidad de tocar
+  esta función de nuevo.
 
 ---
 
@@ -167,7 +184,7 @@ reciba contexto histórico, sin romper lo que ya funciona.
 - [x] Fase 1 — Capa de configuración de targets
 - [x] Fase 2 — Ingestion Agent (ETL)
 - [x] Fase 3 — Modelo de Incident + storage
-- [ ] Fase 4 — Diagnosis Agent (refactor)
+- [x] Fase 4 — Diagnosis Agent (refactor)
 - [ ] Fase 5 — Indexing + Retrieval Agents
 - [ ] Fase 6 — Evaluation Agent
 - [ ] Fase 7 — Orquestador final + self-healing
