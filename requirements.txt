@@ -1,6 +1,7 @@
 # Dependencias de runtime. Versiones fijadas para que la instalación sea
 # reproducible (antes estaban sin fijar). Para las de desarrollo/tests ver
 # requirements-dev.txt.
+chromadb==1.5.9
 groq==1.7.0
 httpx==0.28.1
 loguru==0.7.3

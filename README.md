@@ -4,7 +4,7 @@ API monitoring agent that detects failures in real time and automatically diagno
 
 Built as a personal project to explore the intersection between QA automation and artificial intelligence.
 
-![Tests](https://img.shields.io/badge/tests-41%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-55%20passed-brightgreen)
 
 ---
 
@@ -13,8 +13,9 @@ Built as a personal project to explore the intersection between QA automation an
 - Checks multiple APIs asynchronously, defined in a config file (`targets.yaml`) — no code changes to add one
 - Judges each target by status code, response-time threshold and/or JSON response shape
 - Measures the response time of each one
-- If a failure is detected, queries an AI model (LLaMA via Groq) for a technical diagnosis
+- If a failure is detected, retrieves similar past incidents (RAG) and queries an AI model (LLaMA via Groq) for a technical diagnosis, informed by that history
 - Persists every failure as an `Incident` in SQLite, tagged with a project ID (multi-tenant from the data model up)
+- Indexes every diagnosed incident as an embedding in a local vector store, so future failures can retrieve it as context
 - Logs everything with structured output
 
 ```
@@ -35,6 +36,7 @@ SentinAI/
 ├── ingestion_agent.py    # Ingestion Agent: fetches a target + normalizes it into a CheckEvent
 ├── ai_analyst.py         # AI diagnosis via Groq / LLaMA
 ├── incident_storage.py   # Persists Incidents to SQLite (init_db / save_incident / get_incident / list_incidents)
+├── vector_store.py       # Indexing + Retrieval Agents: embeds & indexes incidents, finds similar past ones (RAG)
 ├── models.py             # Pydantic schemas (APIConfig, CheckEvent, Incident, TargetsFile)
 ├── config.py             # Settings loaded from .env
 ├── targets.py            # Loads and validates targets.yaml
@@ -42,6 +44,7 @@ SentinAI/
 ├── tests/
 │   ├── test_ingestion_agent.py  # Ingestion Agent in isolation (mocked targets, no real network)
 │   ├── test_incident_storage.py # Incident storage against a disposable SQLite db
+│   ├── test_vector_store.py     # Indexing + Retrieval Agents against a disposable Chroma store
 │   ├── test_targets.py          # config loading / validation
 │   └── test_main_config.py      # main.py reads targets, consumes the Ingestion Agent, persists failures
 ├── requirements.txt      # runtime deps (pinned)
@@ -79,6 +82,8 @@ LOG_LEVEL=INFO
 TARGETS_FILE=targets.yaml
 INCIDENT_DB_PATH=incidents.db
 PROJECT_ID=default
+VECTOR_STORE_PATH=chroma_store
+RAG_TOP_K=3
 ```
 
 `GROQ_API_KEY` is only required for the AI diagnosis step. The monitoring
@@ -87,6 +92,12 @@ layer (and the whole test suite) runs without it.
 `PROJECT_ID` is the business/project this instance monitors on behalf of —
 every `Incident` gets tagged with it, which is what keeps storage
 multi-tenant-ready without needing multiple running instances yet.
+
+`VECTOR_STORE_PATH` is where the local Chroma vector store lives, and
+`RAG_TOP_K` is how many similar past incidents the Retrieval Agent hands the
+Diagnosis Agent as context. No API key needed here — embeddings run locally
+via Chroma's bundled model, which downloads once (~80MB) on first use and is
+cached afterwards.
 
 Get your free API key at [console.groq.com](https://console.groq.com).
 

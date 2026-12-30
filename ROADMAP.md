@@ -148,6 +148,24 @@ async def analyze_failure(
 - Input: `Incident` nuevo (sin diagnosticar).
 - Output: lista de N incidentes históricos similares (con su diagnóstico).
 
+**Decisiones reales (documentadas acá, mismo criterio que la Fase 4):**
+- Embeddings y vector store son **los dos Chroma** (`DefaultEmbeddingFunction`,
+  modelo MiniLM-L6 local vía ONNX): Groq no tiene API de embeddings, y así se
+  evita sumar una API key nueva — corre local, sin infra extra, mismo
+  criterio que sqlite3 en la Fase 3.
+- El texto que se embebe **no incluye el diagnóstico**, solo el síntoma del
+  fallo (`api_name`, `status_code`, `failed_checks`, `error_message`): la
+  consulta del Retrieval Agent tampoco tiene diagnóstico, así que embeber
+  contenido que la consulta nunca va a tener sesgaría la búsqueda. El
+  diagnóstico se recupera hidratando el `Incident` completo desde
+  `incident_storage.py` (Fase 3) a partir del `incident_id` guardado como
+  metadata en Chroma.
+- Un solo módulo, `vector_store.py`, para Indexing + Retrieval (comparten la
+  misma colección de Chroma) — mismo patrón que `incident_storage.py`.
+- Input real del Retrieval no es un `Incident` sino el `CheckEvent` sin
+  diagnosticar (no existe un `Incident` todavía en ese punto del flujo,
+  según el contrato de la Fase 4).
+
 ---
 
 ## Fase 6 — Evaluation Agent
@@ -185,7 +203,7 @@ async def analyze_failure(
 - [x] Fase 2 — Ingestion Agent (ETL)
 - [x] Fase 3 — Modelo de Incident + storage
 - [x] Fase 4 — Diagnosis Agent (refactor)
-- [ ] Fase 5 — Indexing + Retrieval Agents
+- [x] Fase 5 — Indexing + Retrieval Agents
 - [ ] Fase 6 — Evaluation Agent
 - [ ] Fase 7 — Orquestador final + self-healing
 

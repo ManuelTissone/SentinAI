@@ -60,11 +60,19 @@ async def test_run_sentinel_consume_el_ingestion_agent(monkeypatch):
     def fail_if_called_save(*_args, **_kwargs):
         raise AssertionError("save_incident no debería llamarse si todo está OK")
 
+    def fail_if_called_retrieval(*_args, **_kwargs):
+        raise AssertionError("find_similar_incidents no debería llamarse si todo está OK")
+
+    def fail_if_called_indexing(*_args, **_kwargs):
+        raise AssertionError("index_incident no debería llamarse si todo está OK")
+
     monkeypatch.setattr(main, "load_targets", fake_load_targets)
     monkeypatch.setattr(main, "ingest_all", fake_ingest_all)
     monkeypatch.setattr(main, "analyze_failure", fail_if_called)
     monkeypatch.setattr(main, "init_db", lambda: llamados.setdefault("init_db", True))
     monkeypatch.setattr(main, "save_incident", fail_if_called_save)
+    monkeypatch.setattr(main, "find_similar_incidents", fail_if_called_retrieval)
+    monkeypatch.setattr(main, "index_incident", fail_if_called_indexing)
 
     await main.run_sentinel()
 
@@ -93,7 +101,7 @@ async def test_run_sentinel_persiste_un_incident_por_cada_fallo(monkeypatch):
     async def fake_ingest_all(targets):
         return [fallo]
 
-    async def fake_analyze_failure(event):
+    async def fake_analyze_failure(event, context=None):
         return "diagnóstico de prueba"
 
     def fake_save_incident(incident):
@@ -105,6 +113,8 @@ async def test_run_sentinel_persiste_un_incident_por_cada_fallo(monkeypatch):
     monkeypatch.setattr(main, "analyze_failure", fake_analyze_failure)
     monkeypatch.setattr(main, "init_db", lambda: None)
     monkeypatch.setattr(main, "save_incident", fake_save_incident)
+    monkeypatch.setattr(main, "find_similar_incidents", lambda event, project_id: [])
+    monkeypatch.setattr(main, "index_incident", lambda incident: None)
 
     await main.run_sentinel()
 
@@ -114,3 +124,62 @@ async def test_run_sentinel_persiste_un_incident_por_cada_fallo(monkeypatch):
     assert incident.check_event == fallo
     assert incident.diagnosis == "diagnóstico de prueba"
     assert incident.project_id  # viene de las settings, no hardcodeado acá
+
+
+# --- El Retrieval Agent alimenta a analyze_failure, el Indexing Agent indexa
+# lo que quedó persistido (Fase 5) --------------------------------------------
+
+@pytest.mark.asyncio
+async def test_run_sentinel_cablea_retrieval_e_indexing(monkeypatch):
+    """El contexto que trae find_similar_incidents llega a analyze_failure, y
+    el Incident ya persistido (con id) es el que se indexa después."""
+    fake_targets = [APIConfig(name="Caído", url="https://caido.example.com")]
+    fallo = CheckEvent(
+        api_name="Caído",
+        api_url="https://caido.example.com",
+        checked_at=datetime.now(timezone.utc),
+        is_up=False,
+        status_code=500,
+        latency_ms=10.0,
+        failed_checks=["status"],
+        error_message="500 Internal Server Error",
+    )
+    incidente_pasado = Incident(
+        id=7,
+        project_id="default",
+        check_event=fallo,
+        diagnosis="Ya pasó antes.",
+    )
+    llamados = {}
+
+    async def fake_ingest_all(targets):
+        return [fallo]
+
+    def fake_find_similar_incidents(event, project_id):
+        llamados["retrieval"] = (event, project_id)
+        return [incidente_pasado]
+
+    async def fake_analyze_failure(event, context=None):
+        llamados["contexto_recibido"] = context
+        return "diagnóstico de prueba"
+
+    def fake_save_incident(incident):
+        return incident.model_copy(update={"id": 99})
+
+    def fake_index_incident(incident):
+        llamados["indexado"] = incident
+
+    monkeypatch.setattr(main, "load_targets", lambda: fake_targets)
+    monkeypatch.setattr(main, "ingest_all", fake_ingest_all)
+    monkeypatch.setattr(main, "find_similar_incidents", fake_find_similar_incidents)
+    monkeypatch.setattr(main, "analyze_failure", fake_analyze_failure)
+    monkeypatch.setattr(main, "init_db", lambda: None)
+    monkeypatch.setattr(main, "save_incident", fake_save_incident)
+    monkeypatch.setattr(main, "index_incident", fake_index_incident)
+
+    await main.run_sentinel()
+
+    assert llamados["retrieval"] == (fallo, "default")
+    assert llamados["contexto_recibido"] == [incidente_pasado]
+    # se indexa el incidente YA persistido (con id), no el que se arma antes de guardar
+    assert llamados["indexado"].id == 99

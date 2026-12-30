@@ -18,6 +18,13 @@ class Settings(BaseSettings):
     # Todo Incident se guarda asociado a este valor. Se puede sobreescribir
     # con la variable de entorno PROJECT_ID.
     project_id: str = "default"
+    # Carpeta donde Chroma persiste el vector store de incidentes (Fase 5).
+    # Se puede sobreescribir con la variable de entorno VECTOR_STORE_PATH.
+    vector_store_path: str = "chroma_store"
+    # Cuántos incidentes históricos similares trae el Retrieval Agent como
+    # contexto para el Diagnosis Agent (Fase 5). Se puede sobreescribir con
+    # la variable de entorno RAG_TOP_K.
+    rag_top_k: int = 3
     # Opcional a propósito: las partes que no usan el LLM (monitor, carga de
     # config, tests) tienen que poder correr sin esta clave. analyze_failure()
     # valida que esté presente recién cuando de verdad se la necesita.

@@ -8,6 +8,7 @@ from incident_storage import init_db, save_incident
 from ingestion_agent import ingest_all
 from models import Incident
 from targets import load_targets
+from vector_store import find_similar_incidents, index_incident
 
 
 async def run_sentinel():
@@ -22,12 +23,14 @@ async def run_sentinel():
             logger.warning(
                 f"Fallo en {event.api_name} (chequeos: {event.failed_checks}). Consultando IA..."
             )
-            diag = await analyze_failure(event)
+            context = find_similar_incidents(event, project_id)
+            diag = await analyze_failure(event, context=context)
             logger.error(f"Diagnóstico: {diag}")
 
             incident = save_incident(
                 Incident(project_id=project_id, check_event=event, diagnosis=diag)
             )
+            index_incident(incident)
             logger.info(f"Incidente persistido (id={incident.id}).")
         else:
             logger.success(f"{event.api_name} OK ({event.latency_ms}ms)")
