@@ -28,6 +28,36 @@ targets:
       latency: true
       required_keys: [gecko_says]
 
+  - name: DolarApi
+    url: https://dolarapi.com/v1/dolares/oficial
+    method: GET
+    expected_status: 200
+    max_latency_ms: 2000
+    checks:
+      status: true
+      latency: true
+      required_keys: [compra, venta, fechaActualizacion]
+
+  - name: BCRA
+    url: https://api.bcra.gob.ar/estadisticas/v4.0/Monetarias/1
+    method: GET
+    expected_status: 200
+    max_latency_ms: 3000
+    checks:
+      status: true
+      latency: true
+      required_keys: [status, results]
+
+  - name: Georef
+    url: https://apis.datos.gob.ar/georef/api/provincias
+    method: GET
+    expected_status: 200
+    max_latency_ms: 2000
+    checks:
+      status: true
+      latency: true
+      required_keys: [provincias, cantidad]
+
   - name: Fake Error
     url: https://httpstat.us/500
     method: GET
