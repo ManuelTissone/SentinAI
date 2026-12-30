@@ -8,3 +8,7 @@ loguru==0.7.3
 pydantic==2.13.5
 pydantic-settings==2.15.0
 PyYAML==6.0.3
+# chromadb declara tokenizers>=0.13.2 sin techo; sin fijarla, pip puede
+# resolver una versión que rompe chromadb (p. ej. 1.0.1 saca
+# Tokenizer.enable_truncation(), que usa la función de embeddings local).
+tokenizers==0.23.2
