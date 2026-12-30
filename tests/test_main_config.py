@@ -12,14 +12,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # --- El targets.yaml versionado en el repo es la migración de main.py -------
 
-def test_targets_yaml_del_repo_tiene_los_2_targets_migrados():
+def test_targets_yaml_del_repo_tiene_los_targets_configurados():
     targets = load_targets(REPO_ROOT / "targets.yaml")
     nombres = [t.name for t in targets]
 
-    assert nombres == ["CoinGecko", "Fake Error"]
+    assert nombres == ["CoinGecko", "DolarApi", "BCRA", "Georef", "Fake Error"]
     coingecko = targets[0]
     assert str(coingecko.url) == "https://api.coingecko.com/api/v3/ping"
-    fake_error = targets[1]
+    fake_error = targets[-1]
     assert str(fake_error.url) == "https://httpstat.us/500"
     assert fake_error.expected_status == 200
 
