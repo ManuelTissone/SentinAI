@@ -77,8 +77,9 @@ async def analyze_failure(
     prompt = _build_prompt(check_event, context)
 
     response = await client.chat.completions.create(
-        model="llama-3.1-8b-instant",
+        model="openai/gpt-oss-20b",
         messages=[{"role": "user", "content": prompt}],
-        max_tokens=100,
+        max_tokens=250,
+        reasoning_effort="low",
     )
     return response.choices[0].message.content
